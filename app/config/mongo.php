@@ -13,5 +13,6 @@ try {
     $client = new MongoDB\Client($uri);
     $db = $client->selectDatabase($mongoDbName);
 } catch (Exception $e) {
-    die("Erreur de connexion MongoDB : " . $e->getMessage());
+    error_log("Erreur de connexion MongoDB : " . $e->getMessage());
+    die("Le service est momentanément indisponible. Merci de réessayer plus tard.");
 }

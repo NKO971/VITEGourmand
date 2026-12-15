@@ -6,8 +6,11 @@ if (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROT
     exit();
 }
 
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+// Erreurs affichées uniquement en développement : en production (Heroku, détecté par JAWSDB_URL),
+// elles révéleraient des informations internes. Elles restent enregistrées dans les logs.
+$isProduction = getenv('JAWSDB_URL') !== false;
+ini_set('display_errors', $isProduction ? '0' : '1');
+ini_set('display_startup_errors', $isProduction ? '0' : '1');
 error_reporting(E_ALL);
 // Définir le chemin absolu de l'application
 define('ROOT_PATH', dirname(__DIR__) . '/');

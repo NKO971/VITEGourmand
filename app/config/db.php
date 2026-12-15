@@ -17,6 +17,7 @@ try {
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 
 } catch (PDOException $e) {
-    // Si la connexion échoue, le script s'arrête proprement et affiche l'erreur
-    die("Échec de la connexion à la base de données : " . $e->getMessage());
+    // Si la connexion échoue : le détail part dans les logs, le visiteur ne voit qu'un message neutre
+    error_log("Échec de la connexion à la base de données : " . $e->getMessage());
+    die("Le service est momentanément indisponible. Merci de réessayer plus tard.");
 }

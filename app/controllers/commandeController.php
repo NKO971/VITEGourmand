@@ -160,7 +160,8 @@ function enregistrerCommande($pdo, $menuModel, $commandeModel, $dataPost)
         if (!$success) {
             throw new Exception("Erreur lors de l'enregistrement de la commande.");
         }
-
+        // Récupération de l'identifiant AVANT le commit : après, lastInsertId() renvoie 0
+        $commandeId = (int)$pdo->lastInsertId();
         $pdo->commit();
     } catch (Exception $e) {
         $pdo->rollBack();
@@ -170,7 +171,7 @@ function enregistrerCommande($pdo, $menuModel, $commandeModel, $dataPost)
     require_once ROOT_PATH . 'app/models/StatsCommandeModel.php';
     $statsModel = new StatsCommandeModel();
     $statsModel->upsertStats(
-        (int)$pdo->lastInsertId(),
+        $commandeId,
         (int)$dataPost['menu_id'],
         $resultat['total_general'],
         'En attente',
@@ -318,6 +319,17 @@ function updateCommandeController($pdo, $menuModel, $commandeModel, $dataPost)
     ]);
 
     if ($success) {
+        // Synchronisation MongoDB : le montant a pu changer (nombre de convives, frais de livraison)
+        require_once ROOT_PATH . 'app/models/StatsCommandeModel.php';
+        $statsModel = new StatsCommandeModel();
+        $statsModel->upsertStats(
+            (int)$commandeId,
+            (int)$commande['menu_id'],
+            $resultat['total_general'],
+            'En attente',
+            $commande['date_commande']
+        );
+
         $_SESSION['flash_message'] = "Commande modifiée avec succès.";
     } else {
         $_SESSION['flash_message'] = "Impossible de modifier cette commande.";
@@ -346,6 +358,18 @@ function annulerCommandeController($pdo)
     $succes = $commandeModel->cancelOrder($commandeId, $_SESSION['user_id'], 'Annulée');
 
     if ($succes) {
+         // Synchronisation MongoDB : une commande annulée ne doit plus compter dans le chiffre d'affaires
+        $commande = $commandeModel->getOrderById($commandeId, $_SESSION['user_id']);
+        require_once ROOT_PATH . 'app/models/StatsCommandeModel.php';
+        $statsModel = new StatsCommandeModel();
+        $statsModel->upsertStats(
+            (int)$commandeId,
+            (int)$commande['menu_id'],
+            (float)$commande['prix_menu'] + (float)$commande['prix_livraison'],
+            'Annulée',
+            $commande['date_commande']
+        );
+
         $_SESSION['flash_message'] = "Commande annulée avec succès.";
     } else {
         $_SESSION['flash_message'] = "Impossible d'annuler cette commande (déjà acceptée ou inexistante).";
